@@ -13,31 +13,34 @@
 > 新章入册<br>
 > 「初次连接」……在。找我吗。
 
-四套图各有凶、末吉、小吉、中吉、大吉、超大吉六档。点开 [手帐](docs/chibi.jpg) · [车票](docs/winter.jpg) · [白蝶](docs/watercolor.jpg) · [水草](docs/aquarium.jpg) 可预览全部画面。预览中的曲名只作举例，签到会从 [82 首歌曲](docs/songs.md)中独立抽取。
+四套图各有凶、末吉、小吉、中吉、大吉、超大吉六档。点开 [手帐](docs/chibi.jpg) · [车票](docs/winter.jpg) · [白蝶](docs/watercolor.jpg) · [水草](docs/aquarium.jpg) 可预览全部画面。预览中的曲名只作举例，签到会从 [82 首歌曲](docs/songs.md) 中独立抽取。
 
 ## 安装到已有的 NoneBot2 项目
 
 需要 Python 3.10 或以上。在机器人项目的虚拟环境中安装。使用 OneBot v11 或 NapCat 时可直接安装发布版。
 
 ```bash
-python -m pip install https://github.com/ikinaxy/nonebot-plugin-yuki-sign/releases/download/v1.0.0/nonebot_plugin_yuki_sign-1.0.0-py3-none-any.whl
+python -m pip install https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.0.1.zip
 ```
 
 使用 QQ 官方适配器时，改用带有可选依赖的安装命令。
 
 ```bash
-python -m pip install "nonebot-plugin-yuki-sign[qq] @ https://github.com/ikinaxy/nonebot-plugin-yuki-sign/releases/download/v1.0.0/nonebot_plugin_yuki_sign-1.0.0-py3-none-any.whl"
+python -m pip install "nonebot-plugin-yuki-sign[qq] @ https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.0.1.zip"
 ```
 
-也可从 [GitHub Releases](https://github.com/ikinaxy/nonebot-plugin-yuki-sign/releases/tag/v1.0.0) 下载 wheel，再使用本地文件安装。
+也可以从 [GitHub Releases](https://github.com/ikinaxy/nonebot-plugin-yuki-sign/releases/tag/v1.0.1) 下载 **Source code (zip)**，解压后在源码根目录执行 `python -m pip install .`。使用 QQ 官方适配器时执行 `python -m pip install ".[qq]"`。默认安装包含 OneBot v11 适配器。签图已随包提供，不需要另下图包、配置绘图密钥或启动浏览器。
 
-```bash
-python -m pip install ./nonebot_plugin_yuki_sign-1.0.0-py3-none-any.whl
+在机器人项目的 `pyproject.toml` 中沿用原有的插件配置格式。保留已有的适配器和其他插件。下列两种格式只选一种。
+
+**新版项目**　在已有的 `[tool.nonebot.plugins]` 表中追加一行。
+
+```toml
+[tool.nonebot.plugins]
+nonebot-plugin-yuki-sign = ["nonebot_plugin_yuki_sign"]
 ```
 
-也可以在本仓库根目录执行 `python -m pip install .`。使用 QQ 官方适配器时执行 `python -m pip install ".[qq]"` 安装额外依赖。默认安装包含 OneBot v11 适配器。签图已随包提供，不需要另下图包、配置绘图密钥或启动浏览器。
-
-在机器人项目的 `pyproject.toml` 中把导入名追加到原有的插件列表。保留已有的适配器和其他插件。
+**旧版项目**　在已有的 `plugins` 数组中加入导入名。
 
 ```toml
 [tool.nonebot]
