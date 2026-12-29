@@ -1,0 +1,128 @@
+# 真冬的每日签
+
+一个可以挂载到 NoneBot2 的 QQ 群签到插件。每天给群友一张朝比奈真冬的签卡、一句和画面相配的台词，以及一首 25 時、ナイトコードで。的歌。
+
+![同一张白蝶超大吉，分别抽到两首歌](docs/same-card.jpg)
+
+例如第一次抽到这张「一起听歌吧」，图片下方会带上这样的文字。新获得的纪念章也合在这条消息中。
+
+> Yuki　……给你。最后那声猫叫，我没删。<br>
+> ♪ トワイライトライト<br>
+> 连续 1 天 · 累计 1 天<br>
+> 爱心 +1　灵感 +5<br>
+> 新章入册<br>
+> 「初次连接」……在。找我吗。
+
+四套图各有凶、末吉、小吉、中吉、大吉、超大吉六档。点开 [手帐](docs/chibi.jpg) · [车票](docs/winter.jpg) · [白蝶](docs/watercolor.jpg) · [水草](docs/aquarium.jpg) 可预览全部画面。预览中的曲名只作举例，签到会从 [82 首歌曲](docs/songs.md)中独立抽取。
+
+## 安装到已有的 NoneBot2 项目
+
+需要 Python 3.10 或以上。在机器人项目的虚拟环境中安装。使用 OneBot v11 或 NapCat 时可直接安装发布版。
+
+```bash
+python -m pip install https://github.com/ikinaxy/nonebot-plugin-yuki-sign/releases/download/v1.0.0/nonebot_plugin_yuki_sign-1.0.0-py3-none-any.whl
+```
+
+使用 QQ 官方适配器时，改用带有可选依赖的安装命令。
+
+```bash
+python -m pip install "nonebot-plugin-yuki-sign[qq] @ https://github.com/ikinaxy/nonebot-plugin-yuki-sign/releases/download/v1.0.0/nonebot_plugin_yuki_sign-1.0.0-py3-none-any.whl"
+```
+
+也可从 [GitHub Releases](https://github.com/ikinaxy/nonebot-plugin-yuki-sign/releases/tag/v1.0.0) 下载 wheel，再使用本地文件安装。
+
+```bash
+python -m pip install ./nonebot_plugin_yuki_sign-1.0.0-py3-none-any.whl
+```
+
+也可以在本仓库根目录执行 `python -m pip install .`。使用 QQ 官方适配器时执行 `python -m pip install ".[qq]"` 安装额外依赖。默认安装包含 OneBot v11 适配器。签图已随包提供，不需要另下图包、配置绘图密钥或启动浏览器。
+
+在机器人项目的 `pyproject.toml` 中把导入名追加到原有的插件列表。保留已有的适配器和其他插件。
+
+```toml
+[tool.nonebot]
+plugins = ["nonebot_plugin_yuki_sign"]
+```
+
+自行编写启动入口时，在 `nonebot.init()` 之后使用 `nonebot.load_plugin("nonebot_plugin_yuki_sign")`。两种加载方式任选一种。下面是一个用 OneBot v11 接收反向 WebSocket 的最小入口，需要 `nonebot2[fastapi]` 和已连接的协议端。
+
+```python
+import nonebot
+from nonebot.adapters.onebot.v11 import Adapter
+
+nonebot.init(driver="~fastapi")
+nonebot.get_driver().register_adapter(Adapter)
+if nonebot.load_plugin("nonebot_plugin_yuki_sign") is None:
+    raise RuntimeError("签到插件加载失败")
+nonebot.run()
+```
+
+- **NapCat 等 OneBot v11 协议端**　同机默认端口下，反向 WebSocket 地址通常为 `ws://127.0.0.1:8080/onebot/v11/ws`。请按机器人实际监听地址和鉴权配置连接。
+- **QQ 官方机器人**　在现有入口注册 `nonebot.adapters.qq.Adapter`，按[官方适配器说明](https://github.com/nonebot/adapter-qq)设置驱动、凭据和群消息订阅。平台只投递提及时需要先 @ 机器人。平台的图文审核与媒体上传限制仍然适用。
+
+重启后，在测试群发 `/签到帮助`，再连续发两次 `/签到`。第二次应返回同一张图和同一首歌，奖励只加一次。私聊、频道消息和带其他图片或提及的指令不会触发。
+
+## 群内使用
+
+默认兼容裸指令和项目配置的命令前缀。表中以常见的 `/` 为例。
+
+| 指令 | 效果 |
+| --- | --- |
+| `/签到`、`/真冬签到` | 每天首次抽签并领取奖励。当天重复发送取回当前签图 |
+| `/换一首`、`/签到换歌` | 从其他 81 首里随机选歌并更新当日图片。签文、台词、奖励与成就不变 |
+| `/签到统计` | 查看连续、最长、累计天数和奖励余额 |
+| `/签到记录` | 最近七次的日期、运势与曲目 |
+| `/签到回看`、`/签到回看 2028-01-27` | 查看当天或历史签卡、该日得到的所有章及当时台词，无补签或重复奖励 |
+| `/成就`、`/收集册`、`/签到成就` | 下一个累计节点、本月尚未获得的纪念章 |
+| `/成就 2028`、`/成就 累计`、`/成就 收藏` | 按年份、累计天数或特别收藏查阅 |
+| `/成就 朝比奈真冬`、`/成就 愿望栏` | 按对象或章名重读已获得的台词 |
+| `/签到帮助` | 简要用法 |
+
+### 纪念册
+
+- **37 种年度章**，包含 20 名原创角色的生日、6 位虚拟歌手的纪念日、7 个全民节日与 4 个可选纪念日。每年每项一次，往年拿过同一枚章后再获得会换一句话。12 月 27 日按铃、连的顺序发两枚章。
+- **15 枚累计章**，从初次连接到第 1,270 天。漏签只中断连续天数，累计天数保留。
+- **12 枚特别收藏**，包含团体、全员、同年七节、真冬的多次生日和两项日期重合限定。团体按不同角色计算，跨年可收集。2028 年 1 月 27 日即使此前已领春节章，当天仍可得「灯笼下的生日」。
+
+[查看完整成就表](docs/achievements.md) · [查看全部随图台词](docs/lines.md)
+
+## 配置
+
+以下均为可选配置，可写入机器人使用的 `.env`。不设置也可加载。
+
+```dotenv
+YUKI_SIGN_BARE=true
+YUKI_SIGN_REROLL=true
+YUKI_SIGN_EXTRA_DAYS=false
+YUKI_SIGN_WEIGHTS=[5,15,30,28,20,2]
+YUKI_SIGN_HEARTS=1
+YUKI_SIGN_INSPIRATION=5
+# YUKI_SIGN_DB=./data/yuki/sign.sqlite3
+```
+
+- `BARE` 开启时接受无前缀短语。关闭时仅接受非空的 `COMMAND_START` 前缀。若另有签到插件，请避免两个插件响应同一指令。本插件匹配优先级为 12，成功匹配会阻止低优先级响应。
+- `REROLL` 控制是否允许换歌。开启时次数不限，每次跳过当前歌曲。次日签到会避开上次签到最终保留的歌曲。
+- `EXTRA_DAYS` 控制妇女节、青年节、儿童节和建军节，开启后所有群员均可参与。它们不计入「七枚书签」。
+- `WEIGHTS` 依次对应凶、末吉、小吉、中吉、大吉和超大吉，按比例抽取。四种画风等概率。奖励按天固定，凶也不扣分。
+- `DB` 可指定 SQLite 文件。默认使用 `nonebot-plugin-localstore` 的插件数据目录。北京时间 00:00 换日，按机器人收到指令时的日期判定。农历和清明用 `lunar-python` 在本地计算。
+
+## 数据与运维
+
+签卡以预排好的 JPG 片段存储。运行时读取公共部分和所选曲目部分，得到完整的 JPG。24 × 82 种组合共用约 47.3 MiB 的图片和索引。插件不依赖在线歌单或图片服务，运行时不解码图像。发图失败时会尝试用文字补发运势、签文和随图消息，已入账记录可用「签到回看」找回。
+
+SQLite 按适配器、机器人、群、成员分别记录标识、签到、奖励、曲目及纪念章。换歌会记录对应的消息 ID，避免同一事件重复换歌。没有聊天内容、昵称、令牌或自动群发功能。数据持续保存在本地。数据库目录应可写，使用容器时应挂载持久卷。备份时停机并保留同目录的 WAL 文件，或使用 SQLite 的在线备份功能。请勿将真实数据提交到仓库。
+
+## 开发验证
+
+```bash
+python -m pip install ".[test]" build
+python -m pytest -q
+ruff check .
+python -m build
+```
+
+测试包括 NoneBug 事件分发、两种适配器在网络请求前的消息负载、并发签到、重启恢复、跨年与重合日、成就和全部卡图索引。运行测试无须机器人凭据，也不会向群中发送消息。
+
+### 素材说明
+
+这是以《Project SEKAI》朝比奈真冬为主题的非官方同人项目。插画由 AI 辅助制作，签文和角色台词为同人创作。数据参考 [日服曲目与演唱版本](https://github.com/Sekai-World/sekai-master-db-diff)、[角色资料](https://github.com/Sekai-World/sekai-master-db-cn-diff)。歌曲仅收录曲名和演唱信息，不含音频和歌词。角色、歌曲和相关商标的权利归原权利人所有。
