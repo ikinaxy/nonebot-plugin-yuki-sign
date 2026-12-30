@@ -11,38 +11,42 @@
 > Yuki　……给你。最后那声猫叫，我没删。<br>
 > ♪ トワイライトライト<br>
 > 🔥 连续 1 天　📅 累计 1 天<br>
-> 今日　🍬+18　❤️+1　🍜+30　🎨+5　❄️+1<br>
-> 持有　🍬18　❤️1　🍜30/100　🎨5　❄️1<br>
+> 今日　🍬 糖果 +18　❤️ 爱心 +1<br>
+> 　　　🍜 体力 +30　🎨 灵感 +5　❄️+1<br>
+> 持有　🍬 糖果 18　❤️ 爱心 1<br>
+> 　　　🍜 体力 30/100　🎨 灵感 5　❄️1<br>
 > 🏅 新章入册<br>
 > 「初次连接」……在。找我吗。
 
 四套图各有凶、末吉、小吉、中吉、大吉、超大吉六档。点开 [手帐](docs/chibi.jpg) · [车票](docs/winter.jpg) · [白蝶](docs/watercolor.jpg) · [水草](docs/aquarium.jpg) 可预览全部画面。预览中的曲名只作举例，签到会从 [82 首歌曲](docs/songs.md) 中独立抽取。
 
-图片下方的图标由 QQ 客户端显示。「今日」是本次所得，「持有」是入账后的余额。只有实际增加的数量带 `+`。当天重复发送 `签到` 会显示已领数量。`签到回看` 还能看到那天签完时的余额和糖果明细。`签到统计` 可以查当前余额和图标含义。
+图片下方的图标由 QQ 客户端显示。糖果、爱心、体力、灵感都带名称，只有 ❄️ 直接跟数量。「今日」是本次所得，「持有」是入账后的余额。只有实际增加的数量带 `+`。当天重复发送 `签到` 会显示已领数量。`签到回看` 还能看到那天签完时的余额和糖果明细。`签到统计` 可以查当前余额和图标含义。
 
 ## 安装到已有的 NoneBot2 项目
 
 需要 Python 3.10 或以上。在机器人项目的虚拟环境中安装。使用 OneBot v11 或 NapCat 时可直接安装发布版。
 
 ```bash
-python -m pip install https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.2.0.zip
+python -m pip install https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.2.1.zip
 ```
 
 使用 QQ 官方适配器时，改用带有可选依赖的安装命令。
 
 ```bash
-python -m pip install "nonebot-plugin-yuki-sign[qq] @ https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.2.0.zip"
+python -m pip install "nonebot-plugin-yuki-sign[qq] @ https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.2.1.zip"
 ```
 
-也可以从 [GitHub Releases](https://github.com/ikinaxy/nonebot-plugin-yuki-sign/releases/tag/v1.2.0) 下载 **Source code (zip)**，解压后在源码根目录执行 `python -m pip install .`。使用 QQ 官方适配器时执行 `python -m pip install ".[qq]"`。默认安装包含 OneBot v11 适配器。签图已随包提供，不需要另下图包、配置绘图密钥或启动浏览器。
+也可以从 [GitHub Releases](https://github.com/ikinaxy/nonebot-plugin-yuki-sign/releases/tag/v1.2.1) 下载 **Source code (zip)**，解压后在源码根目录执行 `python -m pip install .`。使用 QQ 官方适配器时执行 `python -m pip install ".[qq]"`。默认安装包含 OneBot v11 适配器。签图已随包提供，不需要另下图包、配置绘图密钥或启动浏览器。
 
-**从 1.0.x 或 1.1.0 升级**　在机器人原来的虚拟环境中执行以下命令，保留现有插件配置和数据路径，然后重启机器人。多进程部署请先停止所有旧进程，避免不同版本同时操作同一数据库。
+**从 1.0.x、1.1.0 或 1.2.0 升级**　在机器人原来的虚拟环境中执行以下命令，保留现有插件配置和数据路径，然后重启机器人。多进程部署请先停止所有旧进程，避免不同版本同时操作同一数据库。
 
 ```bash
-python -m pip install --upgrade --no-deps https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.2.0.zip
+python -m pip install --upgrade --no-deps https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.2.1.zip
 ```
 
-### 旧记录如何合并
+从 1.2.0 升级只调整奖励显示，保留已有的跨群记录和余额，无须重新合并。
+
+### 从 1.0.x 或 1.1.0 升级时如何合并旧记录
 
 首次访问旧库时，插件会先在原目录自动备份并校验，文件名类似 `sign.sqlite3.pre-1.2-xxxx.bak`。备份含原始记录和用户标识，请妥善保管。合并在一次事务内完成。如果备份或合并失败，原记录保持不变。升级不会主动发群消息。
 

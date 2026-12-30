@@ -16,8 +16,16 @@ def test_atomic_and_restart(plugin):
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(work, range(20)))
-    assert sum("今日  🍬+18  ❤️+1  🍜+30  🎨+5  ❄️+1" in r.text for r in results) == 1
-    assert all("持有  🍬18  ❤️1  🍜30/100  🎨5  ❄️1" in r.text for r in results)
+    assert (
+        sum(
+            "今日　🍬 糖果 +18　❤️ 爱心 +1\n　　　🍜 体力 +30　🎨 灵感 +5　❄️+1" in r.text
+            for r in results
+        )
+        == 1
+    )
+    assert all(
+        "持有　🍬 糖果 18　❤️ 爱心 1\n　　　🍜 体力 30/100　🎨 灵感 5　❄️1" in r.text for r in results
+    )
     assert sum("初次连接" in r.text for r in results) == 1
     assert len({r.image for r in results}) == 1
     assert plugin.STORE.handle(USER, DAY, "review").image == results[0].image
@@ -42,7 +50,10 @@ def test_reward_icons_survive_restart_and_settings_change(plugin):
         ),
     )
     first = store.handle(USER, DAY, "sign")
-    assert "🔥 连续 1 天　📅 累计 1 天\n今日  🍬+13  ❤️+3  🍜+20  🎨+8  ❄️+2" in first.text
+    assert (
+        "🔥 连续 1 天　📅 累计 1 天\n今日　🍬 糖果 +13　❤️ 爱心 +3\n　　　🍜 体力 +20　🎨 灵感 +8　❄️+2"
+        in first.text
+    )
     assert "🏅 新章入册" in first.text
 
     # A new process with a different config should show the original visit's rewards.
@@ -51,19 +62,19 @@ def test_reward_icons_survive_restart_and_settings_change(plugin):
     repeated = store.handle(USER, DAY, "sign")
     tomorrow = DAY + timedelta(days=1)
     second = store.handle(USER, tomorrow, "sign")
-    assert "今日  🍬+19  ❤️+1  🍜+30  🎨+5  ❄️0" in second.text
-    assert "持有  🍬32  ❤️4  🍜50/100  🎨13  ❄️2" in second.text
+    assert "今日　🍬 糖果 +19　❤️ 爱心 +1\n　　　🍜 体力 +30　🎨 灵感 +5　❄️0" in second.text
+    assert "持有　🍬 糖果 32　❤️ 爱心 4\n　　　🍜 体力 50/100　🎨 灵感 13　❄️2" in second.text
     past = store.handle(USER, tomorrow, "review", DAY.isoformat())
     for record in (repeated, past):
         assert record.image == first.image
         assert "🔥 连续 1 天　📅 累计 1 天" in record.text
-        assert "🍬13  ❤️3  🍜20  🎨8  ❄️2" in record.text
-        assert "🍬13  ❤️3  🍜20/100  🎨8  ❄️2" in record.text
+        assert "🍬 糖果 13　❤️ 爱心 3\n　　　🍜 体力 20　🎨 灵感 8　❄️2" in record.text
+        assert "🍬 糖果 13　❤️ 爱心 3\n　　　🍜 体力 20/100　🎨 灵感 8　❄️2" in record.text
         assert "已领" in record.text
-        assert "🍬+" not in record.text and "❤️+" not in record.text
+        assert "🍬 糖果 +" not in record.text and "❤️ 爱心 +" not in record.text
         assert "新章入册" not in record.text
-    assert "当日  🍬13" in past.text and "当时  🍬13" in past.text
-    assert "🍬 基础 4 · 连签 1 · 打卡 8" in past.text
+    assert "当日　🍬 糖果 13" in past.text and "当时　🍬 糖果 13" in past.text
+    assert "🍬 糖果　基础 4 · 连签 1 · 打卡 8" in past.text
     assert "🏅 当日纪念" in past.text
     stats = store.handle(USER, tomorrow, "stats").text
     assert (
@@ -89,7 +100,7 @@ def test_cold_start_retries_only_busy(plugin, monkeypatch):
         m.setattr(store.sqlite3, "connect", busy_once)
         plugin.STORE._prepare()
         assert len(attempts) == 2
-    assert "❤️+1" in plugin.STORE.handle(USER, DAY, "sign").text
+    assert "❤️ 爱心 +1" in plugin.STORE.handle(USER, DAY, "sign").text
 
     def bad_file(*args, **kwargs):
         raise sqlite3.OperationalError("unable to open database file")
@@ -123,10 +134,10 @@ def test_upgrade_credits_only_missing_rewards_once(plugin, tmp_path):
     store = plugin.Store(path, plugin.Config(yuki_sign_candy_base=(12, 12)))
     past = store.handle(USER, birthday, "review", str(eve))
     assert past.image == original.image
-    assert "当时  🍬18  ❤️3  🍜30/100  🎨8  ❄️2" in past.text
+    assert "当时　🍬 糖果 18　❤️ 爱心 3\n　　　🍜 体力 30/100　🎨 灵感 8　❄️2" in past.text
     repeat = store.handle(USER, birthday, "sign")
     assert repeat.image == next_card.image
-    assert "今日  🍬19  ❤️3  🍜30  🎨8  ❄️6" in repeat.text
+    assert "今日　🍬 糖果 19　❤️ 爱心 3\n　　　🍜 体力 30　🎨 灵感 8　❄️6" in repeat.text
     assert store.handle(USER, birthday, "stats").text == reports[0]
     with closing(sqlite3.connect(path)) as db:
         assert db.execute("SELECT * FROM visit ORDER BY day").fetchall() == before
@@ -141,16 +152,16 @@ def test_candy_streak_energy_and_snow_limits(plugin):
     for i in range(1, 32):
         day = DAY + timedelta(days=i - 1)
         result = s.handle(USER, day, "sign").text
-        assert f"🍬+{17 + min(i, 30)} " in result
-        assert f"🍜{min(i * 30, 100)}/100" in result
+        assert f"🍬 糖果 +{17 + min(i, 30)}　" in result
+        assert f"🍜 体力 {min(i * 30, 100)}/100" in result
         gain = {4: "+10"}.get(i, "+30" if i <= 3 else "0")
-        assert f"🍜{gain}  🎨+5" in result
+        assert f"🍜 体力 {gain}　🎨 灵感 +5" in result
         if i == 7:  # January 8 is also Shiho's birthday.
             assert "❄️+2" in result
         if i == 25:
             assert "❄️+1" in result
     late = s.handle(USER, DAY + timedelta(days=32), "sign").text
-    assert "连续 1 天" in late and "🍬+18" in late and "🍜0  🎨+5" in late
+    assert "连续 1 天" in late and "🍬 糖果 +18" in late and "🍜 体力 0　🎨 灵感 +5" in late
     assert "🍬 糖果 1040" in s.handle(USER, DAY + timedelta(days=32), "stats").text
 
 
@@ -205,7 +216,7 @@ def test_one_account_shared_by_all_groups(plugin, adapter):
     again = s.handle(b, DAY, "sign")
     assert first.image == again.image and first.image_caption == again.image_caption
     assert "今天已经签到了" in again.text and "已领" in again.text
-    assert "初次连接" not in again.text and "🍬+" not in again.text
+    assert "初次连接" not in again.text and "🍬 糖果 +" not in again.text
     assert "room-1" not in again.text
     assert s.handle(c, DAY, "review") == s.handle(a, DAY, "review")
     # Identical message IDs may occur in distinct rooms. Only replay of the same event is ignored.
@@ -235,7 +246,7 @@ def test_simultaneous_group_signs(plugin):
         results = list(pool.map(work, range(24)))
     assert sum("今天已经签到了" in r.text for r in results) == 23
     assert sum("🏅 新章入册" in r.text for r in results) == 1
-    assert sum("❤️+1" in r.text for r in results) == 1
+    assert sum("❤️ 爱心 +1" in r.text for r in results) == 1
     assert len({r.image for r in results}) == 1
     with closing(sqlite3.connect(plugin.STORE.path)) as db:
         for table in ("member", "visit", "visit_items", "stamp"):
@@ -253,7 +264,7 @@ def test_song_review_and_replay(plugin, monkeypatch):
     other = store.handle(USER, DAY, "song", message_id="echo")
     assert orig.image != other.image
     assert orig.text.splitlines()[0] == other.text.splitlines()[0]
-    assert "❤️+" not in other.text and "新章" not in other.text
+    assert "❤️ 爱心 +" not in other.text and "新章" not in other.text
     assert store.handle(USER, DAY, "song", message_id="echo").image == other.image
     assert store.handle(USER, DAY, "sign").image == other.image
     tomorrow = DAY + timedelta(days=1)
@@ -389,7 +400,7 @@ def test_settings_and_missing_art(plugin, monkeypatch, tmp_path):
         with pytest.raises(OSError):
             store.handle(USER, DAY, "sign")
     assert "还没有记录" in store.handle(USER, DAY, "stats").text
-    assert "🎨+9" in store.handle(USER, DAY, "sign").text
+    assert "🎨 灵感 +9" in store.handle(USER, DAY, "sign").text
     assert "超大吉" in store.handle(USER, DAY, "history").text
     assert store.handle(USER, DAY, "song").image is None
     with closing(sqlite3.connect(store.path)) as db:

@@ -56,8 +56,8 @@ async def test_send_one_image_and_text(app, plugin, platform, monkeypatch):
     picture = cards.jpeg("watercolor-6", 66)
     line = (
         "Yuki　……给你。最后那声猫叫，我没删。\n♪ ハロ／ハワユ\n🔥 连续 1 天　📅 累计 1 天\n"
-        "今日  🍬+18  ❤️+1  🍜+30  🎨+5  ❄️+1\n"
-        "持有  🍬18  ❤️1  🍜30/100  🎨5  ❄️1\n"
+        "今日　🍬 糖果 +18　❤️ 爱心 +1\n　　　🍜 体力 +30　🎨 灵感 +5　❄️+1\n"
+        "持有　🍬 糖果 18　❤️ 爱心 1\n　　　🍜 体力 30/100　🎨 灵感 5　❄️1\n"
         "🏅 新章入册\n「初次连接」……在。找我吗。"
     )
     if platform.startswith("onebot"):
@@ -91,7 +91,7 @@ async def test_in_another_group_returns_same_draw(app, plugin, adapter, monkeypa
         else official("签到", at=True, room="404")
     )
     lines = first.text.split("\n🏅")[0].splitlines()
-    lines[3] = lines[3].replace("+", "")
+    lines[3:] = [line.replace("+", "") for line in lines[3:]]
     reply = plugin.Reply("今天已经签到了，奖励已领。\n" + "\n".join(lines), first.image)
     async with app.test_matcher(plugin.matcher) as ctx:
         ctx.receive_event(ctx.create_bot(self_id="101"), event)

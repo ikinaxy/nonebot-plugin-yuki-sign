@@ -83,7 +83,10 @@ def test_concurrent_upgrade_and_wal_backup(plugin, items, extra):
     assert first.image == cards.jpeg("aquarium-6", 564)
     assert "今天已经签到了" in first.text and "新章入册" not in first.text
     assert "🔥 连续 7 天　📅 累计 7 天" in first.text
-    assert f"持有  🍬147  ❤️14  🍜100/100  🎨21  ❄️{2 + int(extra)}" in first.text
+    assert (
+        f"持有　🍬 糖果 147　❤️ 爱心 14\n　　　🍜 体力 100/100　🎨 灵感 21　❄️{2 + int(extra)}"
+        in first.text
+    )
     s = plugin.STORE
     assert s.handle(USER, DAY, "review", "2027-03-03").image == cards.jpeg("winter-4", 353)
     assert "七日回响" in s.handle(USER, DAY, "review").text
@@ -117,10 +120,13 @@ def test_mixed_ledger_after_version_changes(plugin):
         # Room a used v1.0.x and the last retained visit in b used v1.1.0.
         db.execute("DELETE FROM visit_items WHERE user=1")
     s = plugin.Store(path, plugin.Config(yuki_sign_candy_base=(8, 8)))
-    assert "持有  🍬150  ❤️14  🍜100/100  🎨21  ❄️2" in s.handle(USER, DAY, "sign").text
+    assert (
+        "持有　🍬 糖果 150　❤️ 爱心 14\n　　　🍜 体力 100/100　🎨 灵感 21　❄️2"
+        in s.handle(USER, DAY, "sign").text
+    )
     for day, energy in enumerate([30, 60, 90, 100, 100, 100, 100], 3):
         past = s.handle(USER, DAY, "review", f"2027-03-{day:02}")
-        assert f"🍜{energy}/100" in past.text
+        assert f"🍜 体力 {energy}/100" in past.text
         assert "None" not in past.text
 
 

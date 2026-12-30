@@ -60,16 +60,20 @@ def _days(streak: int, total: int) -> str:
     return f"🔥 连续 {streak} 天　📅 累计 {total} 天"
 
 
-def _rewards(row: sqlite3.Row, *, credited: bool = False, balance: bool = False) -> str:
+def _rewards(
+    row: sqlite3.Row, label: str = "", *, credited: bool = False, balance: bool = False
+) -> str:
     def amount(key: str) -> str:
         value = row[key]
         return f"+{value}" if credited and value else str(value)
 
     limit = f"/{ENERGY_CAP}" if balance else ""
-    return (
-        f"🍬{amount('candy')}  ❤️{amount('hearts')}  🍜{amount('energy')}{limit}  "
-        f"🎨{amount('inspiration')}  ❄️{amount('snow')}"
-    )
+    first = f"🍬 糖果 {amount('candy')}　❤️ 爱心 {amount('hearts')}"
+    energy = f"🍜 体力 {amount('energy')}{limit}"
+    last = f"🎨 灵感 {amount('inspiration')}　❄️{amount('snow')}"
+    if label:
+        return f"{label}　{first}\n　　　{energy}　{last}"
+    return f"{first}　{energy}\n{last}"
 
 
 def _render(db: sqlite3.Connection, v: sqlite3.Row, status: str, new: list[awards.Award]) -> Reply:
@@ -87,10 +91,10 @@ def _render(db: sqlite3.Connection, v: sqlite3.Row, status: str, new: list[award
         lines.append(_days(v["streak"], v["total"]))
         amounts = _balance(db, v["user"], v["day"])
         when, held = ("当日", "当时") if status == "review" else ("今日", "持有")
-        lines.append(f"{when}  {_rewards(v, credited=status == 'new')}")
-        lines.append(f"{held}  {_rewards(amounts, balance=True)}")
+        lines.append(_rewards(v, when, credited=status == "new"))
+        lines.append(_rewards(amounts, held, balance=True))
         if status == "review":
-            lines.append(f"🍬 基础 {v['base']} · 连签 {v['bonus']} · 打卡 {v['daily']}")
+            lines.append(f"🍬 糖果　基础 {v['base']} · 连签 {v['bonus']} · 打卡 {v['daily']}")
     if new:
         lines.append("🏅 当日纪念" if status == "review" else "🏅 新章入册")
         lines.extend(a.caption() for a in new)
@@ -168,8 +172,7 @@ class Store:
                 held = _balance(db, uid, user["last_day"])
                 return Reply(
                     f"我的签到记录\n{_days(streak, user['total'])}\n"
-                    f"🍬 糖果 {held['candy']}　❤️ 爱心 {held['hearts']}　🍜 体力 {held['energy']}/{ENERGY_CAP}\n"
-                    f"🎨 灵感 {held['inspiration']}　❄️{held['snow']}\n"
+                    f"{_rewards(held, balance=True)}\n"
                     f"🏆 最长 {user['longest']} 天\n最近签到　{user['last_day']}"
                 )
             if action == "history":
