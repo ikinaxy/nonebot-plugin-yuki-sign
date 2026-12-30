@@ -11,41 +11,65 @@ DAY = date(2027, 1, 2)
 
 def test_atomic_and_restart(plugin):
     def work(_):
-        store = plugin.Store(plugin.STORE.path, plugin.Config())
+        store = plugin.Store(plugin.STORE.path, plugin.Config(yuki_sign_candy_base=(7, 7)))
         return store.handle(USER, DAY, "sign")
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(work, range(20)))
-    assert sum("爱心 +1" in r.text for r in results) == 1
+    assert sum("今日  🍬+18  ❤️+1  🍜+30  🎨+5  ❄️+1" in r.text for r in results) == 1
+    assert all("持有  🍬18  ❤️1  🍜30/100  🎨5  ❄️1" in r.text for r in results)
     assert sum("初次连接" in r.text for r in results) == 1
     assert len({r.image for r in results}) == 1
     assert plugin.STORE.handle(USER, DAY, "review").image == results[0].image
-    assert "💜 爱心 1　💡 灵感 5" in plugin.STORE.handle(USER, DAY, "stats").text
+    assert (
+        "🍬 糖果 18　❤️ 爱心 1　🍜 体力 30/100\n🎨 灵感 5　❄️ 雪花 1"
+        in plugin.STORE.handle(USER, DAY, "stats").text
+    )
+    with closing(sqlite3.connect(plugin.STORE.path)) as db:
+        assert db.execute("SELECT COUNT(*) FROM visit_items").fetchone() == (1,)
 
 
 def test_reward_icons_survive_restart_and_settings_change(plugin):
     store = plugin.Store(
-        plugin.STORE.path, plugin.Config(yuki_sign_hearts=3, yuki_sign_inspiration=8)
+        plugin.STORE.path,
+        plugin.Config(
+            yuki_sign_hearts=3,
+            yuki_sign_inspiration=8,
+            yuki_sign_candy_base=(4, 4),
+            yuki_sign_candy_daily=8,
+            yuki_sign_energy=20,
+            yuki_sign_snow_stamp=2,
+        ),
     )
     first = store.handle(USER, DAY, "sign")
-    assert "🔥 连续 1 天　📅 累计 1 天\n💜 爱心 +3　💡 灵感 +8" in first.text
+    assert "🔥 连续 1 天　📅 累计 1 天\n今日  🍬+13  ❤️+3  🍜+20  🎨+8  ❄️+2" in first.text
     assert "🏅 新章入册" in first.text
 
-    # A new process with the default config should show the original visit's rewards.
+    # A new process with a different config should show the original visit's rewards.
     store = plugin.STORE
+    store.config.yuki_sign_candy_base = (7, 7)
     repeated = store.handle(USER, DAY, "sign")
     tomorrow = DAY + timedelta(days=1)
-    store.handle(USER, tomorrow, "sign")
+    second = store.handle(USER, tomorrow, "sign")
+    assert "今日  🍬+19  ❤️+1  🍜+30  🎨+5  ❄️0" in second.text
+    assert "持有  🍬32  ❤️4  🍜50/100  🎨13  ❄️2" in second.text
     past = store.handle(USER, tomorrow, "review", DAY.isoformat())
     for record in (repeated, past):
         assert record.image == first.image
-        assert "🔥 连续 1 天　📅 累计 1 天\n💜 爱心 3　💡 灵感 8" in record.text
+        assert "🔥 连续 1 天　📅 累计 1 天" in record.text
+        assert "🍬13  ❤️3  🍜20  🎨8  ❄️2" in record.text
+        assert "🍬13  ❤️3  🍜20/100  🎨8  ❄️2" in record.text
         assert "已领" in record.text
-        assert "爱心 +" not in record.text and "灵感 +" not in record.text
+        assert "🍬+" not in record.text and "❤️+" not in record.text
         assert "新章入册" not in record.text
+    assert "当日  🍬13" in past.text and "当时  🍬13" in past.text
+    assert "🍬 基础 4 · 连签 1 · 打卡 8" in past.text
     assert "🏅 当日纪念" in past.text
     stats = store.handle(USER, tomorrow, "stats").text
-    assert "🔥 连续 2 天　📅 累计 2 天\n💜 爱心 4　💡 灵感 13\n🏆 最长 2 天" in stats
+    assert (
+        "🔥 连续 2 天　📅 累计 2 天\n🍬 糖果 32　❤️ 爱心 4　🍜 体力 50/100\n🎨 灵感 13　❄️ 雪花 2\n🏆 最长 2 天"
+        in stats
+    )
     assert "+" not in stats
 
 
@@ -65,7 +89,7 @@ def test_cold_start_retries_only_busy(plugin, monkeypatch):
         m.setattr(store.sqlite3, "connect", busy_once)
         plugin.STORE._prepare()
         assert len(attempts) == 2
-    assert "爱心 +1" in plugin.STORE.handle(USER, DAY, "sign").text
+    assert "❤️+1" in plugin.STORE.handle(USER, DAY, "sign").text
 
     def bad_file(*args, **kwargs):
         raise sqlite3.OperationalError("unable to open database file")
@@ -74,6 +98,82 @@ def test_cold_start_retries_only_busy(plugin, monkeypatch):
     monkeypatch.setattr(store.time, "sleep", lambda _: pytest.fail("permanent error retried"))
     with pytest.raises(sqlite3.OperationalError, match="unable to open"):
         plugin.Store(plugin.STORE.path, plugin.Config())._prepare()
+
+
+def test_upgrade_credits_only_missing_rewards_once(plugin, tmp_path):
+    path = tmp_path / "legacy.sqlite3"
+    old = plugin.Store(path, plugin.Config(yuki_sign_hearts=3, yuki_sign_inspiration=8))
+    eve, birthday = date(2028, 1, 26), date(2028, 1, 27)
+    original = old.handle(USER, eve, "sign")
+    next_card = old.handle(USER, birthday, "sign")
+    # Reproduce the pre-1.1 schema on this test's temporary database.
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("DROP TABLE visit_items")
+        before = db.execute("SELECT * FROM visit ORDER BY day").fetchall()
+        stamps = db.execute("SELECT * FROM stamp ORDER BY rowid").fetchall()
+
+    def first_access(_):
+        store = plugin.Store(path, plugin.Config(yuki_sign_candy_base=(7, 7)))
+        return store.handle(USER, birthday, "stats").text
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        reports = list(pool.map(first_access, range(8)))
+    assert len(set(reports)) == 1
+    assert "🍬 糖果 37　❤️ 爱心 6　🍜 体力 60/100\n🎨 灵感 16　❄️ 雪花 8" in reports[0]
+    store = plugin.Store(path, plugin.Config(yuki_sign_candy_base=(12, 12)))
+    past = store.handle(USER, birthday, "review", str(eve))
+    assert past.image == original.image
+    assert "当时  🍬18  ❤️3  🍜30/100  🎨8  ❄️2" in past.text
+    repeat = store.handle(USER, birthday, "sign")
+    assert repeat.image == next_card.image
+    assert "今日  🍬19  ❤️3  🍜30  🎨8  ❄️6" in repeat.text
+    assert store.handle(USER, birthday, "stats").text == reports[0]
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("SELECT * FROM visit ORDER BY day").fetchall() == before
+        assert db.execute("SELECT * FROM stamp ORDER BY rowid").fetchall() == stamps
+        assert db.execute("SELECT COUNT(*) FROM visit_items").fetchone() == (2,)
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_candy_streak_energy_and_snow_limits(plugin):
+    s = plugin.STORE
+    s.config.yuki_sign_candy_base = (7, 7)
+    for i in range(1, 32):
+        day = DAY + timedelta(days=i - 1)
+        result = s.handle(USER, day, "sign").text
+        assert f"🍬+{17 + min(i, 30)} " in result
+        assert f"🍜{min(i * 30, 100)}/100" in result
+        gain = {4: "+10"}.get(i, "+30" if i <= 3 else "0")
+        assert f"🍜{gain}  🎨+5" in result
+        if i == 7:  # January 8 is also Shiho's birthday.
+            assert "❄️+2" in result
+        if i == 25:
+            assert "❄️+1" in result
+    late = s.handle(USER, DAY + timedelta(days=32), "sign").text
+    assert "连续 1 天" in late and "🍬+18" in late and "🍜0  🎨+5" in late
+    assert "🍬 糖果 1040" in s.handle(USER, DAY + timedelta(days=32), "stats").text
+
+
+def test_snow_only_on_new_achievements(plugin):
+    s = plugin.STORE
+    s.config.yuki_sign_snow_stamp = 2
+    s.config.yuki_sign_snow_collection = 9
+    start = date(2028, 1, 26)
+    assert "❄️+4" in s.handle(USER, start, "sign").text
+    birthday = date(2028, 1, 27)
+    assert "❄️+11" in s.handle(USER, birthday, "sign").text
+    s.handle(USER, birthday, "song")
+    s.handle(USER, birthday, "sign")
+    s.handle(USER, birthday, "review")
+    last = date(2028, 1, 28)
+    assert "❄️0" in s.handle(USER, last, "sign").text
+    assert "❄️ 雪花 15" in s.handle(USER, last, "stats").text
+
+
+@pytest.mark.parametrize("base", [(-1, 2), (5, 4), (2, 100001)])
+def test_invalid_candy_range(plugin, base):
+    with pytest.raises(ValueError, match="YUKI_SIGN_CANDY_BASE"):
+        plugin.Config(yuki_sign_candy_base=base).check()
 
 
 def test_lunar_new_year_spans_two_months(plugin):
@@ -106,7 +206,7 @@ def test_song_review_and_replay(plugin, monkeypatch):
     other = store.handle(USER, DAY, "song", message_id="echo")
     assert orig.image != other.image
     assert orig.text.splitlines()[0] == other.text.splitlines()[0]
-    assert "爱心 +" not in other.text and "新章" not in other.text
+    assert "❤️+" not in other.text and "新章" not in other.text
     assert store.handle(USER, DAY, "song", message_id="echo").image == other.image
     assert store.handle(USER, DAY, "sign").image == other.image
     tomorrow = DAY + timedelta(days=1)
@@ -126,7 +226,8 @@ def test_song_review_and_replay(plugin, monkeypatch):
     assert "最长 5 天" in store.handle(USER, DAY + timedelta(days=9), "stats").text
     assert "连续 0 天" in store.handle(USER, DAY + timedelta(days=9), "stats").text
     assert len(store.handle(USER, tomorrow, "history").text.splitlines()) == 9
-    assert "💜 爱心 7　💡 灵感 35" in store.handle(USER, tomorrow, "stats").text
+    stats = store.handle(USER, tomorrow, "stats").text
+    assert "❤️ 爱心 7" in stats and "🎨 灵感 35" in stats
 
 
 def test_calendar_actual_dates(plugin):
@@ -241,11 +342,12 @@ def test_settings_and_missing_art(plugin, monkeypatch, tmp_path):
         with pytest.raises(OSError):
             store.handle(USER, DAY, "sign")
     assert "还没有记录" in store.handle(USER, DAY, "stats").text
-    assert "灵感 +9" in store.handle(USER, DAY, "sign").text
+    assert "🎨+9" in store.handle(USER, DAY, "sign").text
     assert "超大吉" in store.handle(USER, DAY, "history").text
     assert store.handle(USER, DAY, "song").image is None
     with closing(sqlite3.connect(store.path)) as db:
         assert db.execute("SELECT total,hearts,inspiration FROM member").fetchone() == (1, 3, 9)
+        assert db.execute("SELECT energy,snow FROM visit_items").fetchall() == [(30, 1)]
 
 
 def test_print_catalog(plugin):

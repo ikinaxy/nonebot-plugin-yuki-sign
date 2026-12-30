@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nonebot-plugin-yuki-sign"
-version = "1.0.2"
+version = "1.1.0"
 description = "真冬的每日签 · NoneBot2 QQ 群签到、随机推荐曲与成就纪念册"
 readme = "README.md"
 requires-python = ">=3.10"

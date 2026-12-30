@@ -50,12 +50,15 @@ async def test_send_one_image_and_text(app, plugin, platform, monkeypatch):
     from nonebot_plugin_yuki_sign import cards
 
     monkeypatch.setattr(plugin, "today", lambda: date(2027, 3, 5))
+    plugin.STORE.config.yuki_sign_candy_base = (7, 7)
     monkeypatch.setattr(cards, "pick_card", lambda weights: "watercolor-6")
     monkeypatch.setattr(cards, "pick_song", lambda previous: 66)
     picture = cards.jpeg("watercolor-6", 66)
     line = (
         "Yuki　……给你。最后那声猫叫，我没删。\n♪ ハロ／ハワユ\n🔥 连续 1 天　📅 累计 1 天\n"
-        "💜 爱心 +1　💡 灵感 +5\n🏅 新章入册\n「初次连接」……在。找我吗。"
+        "今日  🍬+18  ❤️+1  🍜+30  🎨+5  ❄️+1\n"
+        "持有  🍬18  ❤️1  🍜30/100  🎨5  ❄️1\n"
+        "🏅 新章入册\n「初次连接」……在。找我吗。"
     )
     if platform.startswith("onebot"):
         event = one("签到" if platform == "onebot" else "/签到")
@@ -100,6 +103,7 @@ async def test_private_event(app, plugin):
 
 @pytest.mark.parametrize("prefix", ["!", "/", ""])
 async def test_help(app, plugin, prefix):
+    assert all(s in plugin.HELP for s in ("🍬 糖果", "❤️ 爱心", "🍜 体力", "🎨 灵感", "❄️ 雪花"))
     e = one(prefix + "签到帮助")
     async with app.test_matcher(plugin.matcher) as ctx:
         ctx.receive_event(ctx.create_bot(self_id="101"), e)

@@ -9,29 +9,38 @@
 > Yuki　……给你。最后那声猫叫，我没删。<br>
 > ♪ トワイライトライト<br>
 > 🔥 连续 1 天　📅 累计 1 天<br>
-> 💜 爱心 +1　💡 灵感 +5<br>
+> 今日　🍬+18　❤️+1　🍜+30　🎨+5　❄️+1<br>
+> 持有　🍬18　❤️1　🍜30/100　🎨5　❄️1<br>
 > 🏅 新章入册<br>
 > 「初次连接」……在。找我吗。
 
 四套图各有凶、末吉、小吉、中吉、大吉、超大吉六档。点开 [手帐](docs/chibi.jpg) · [车票](docs/winter.jpg) · [白蝶](docs/watercolor.jpg) · [水草](docs/aquarium.jpg) 可预览全部画面。预览中的曲名只作举例，签到会从 [82 首歌曲](docs/songs.md) 中独立抽取。
 
-图标随文字一起发送，由 QQ 客户端显示。首次签到时，奖励数字前的 `+` 表示本次入账。当天再次发送 `签到` 或使用 `签到回看` 会显示当日已领金额，`签到统计` 显示当前余额。
+图片下方的图标由 QQ 客户端显示。「今日」是本次所得，「持有」是入账后的余额。只有实际增加的数量带 `+`。当天重复发送 `签到` 会显示已领数量。`签到回看` 还能看到那天签完时的余额和糖果明细。`签到统计` 可以查当前余额和图标含义。
 
 ## 安装到已有的 NoneBot2 项目
 
 需要 Python 3.10 或以上。在机器人项目的虚拟环境中安装。使用 OneBot v11 或 NapCat 时可直接安装发布版。
 
 ```bash
-python -m pip install https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.0.2.zip
+python -m pip install https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.1.0.zip
 ```
 
 使用 QQ 官方适配器时，改用带有可选依赖的安装命令。
 
 ```bash
-python -m pip install "nonebot-plugin-yuki-sign[qq] @ https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.0.2.zip"
+python -m pip install "nonebot-plugin-yuki-sign[qq] @ https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.1.0.zip"
 ```
 
-也可以从 [GitHub Releases](https://github.com/ikinaxy/nonebot-plugin-yuki-sign/releases/tag/v1.0.2) 下载 **Source code (zip)**，解压后在源码根目录执行 `python -m pip install .`。使用 QQ 官方适配器时执行 `python -m pip install ".[qq]"`。默认安装包含 OneBot v11 适配器。签图已随包提供，不需要另下图包、配置绘图密钥或启动浏览器。
+也可以从 [GitHub Releases](https://github.com/ikinaxy/nonebot-plugin-yuki-sign/releases/tag/v1.1.0) 下载 **Source code (zip)**，解压后在源码根目录执行 `python -m pip install .`。使用 QQ 官方适配器时执行 `python -m pip install ".[qq]"`。默认安装包含 OneBot v11 适配器。签图已随包提供，不需要另下图包、配置绘图密钥或启动浏览器。
+
+**从 1.0.x 升级**　建议先备份原数据库。在机器人原来的虚拟环境中执行以下命令，保留现有插件配置和数据路径，然后重启机器人。
+
+```bash
+python -m pip install --upgrade --no-deps https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.1.0.zip
+```
+
+首次访问数据库时，插件根据旧记录的签到日期、当日连续天数和实际获得的章，按升级时的配置一次性补记糖果、体力和雪花。原有天数、爱心、灵感、签卡、歌曲和成就保持不变。补记不会发群消息。以后修改奖励配置只影响新的签到。
 
 在机器人项目的 `pyproject.toml` 中沿用原有的插件配置格式。保留已有的适配器和其他插件。下列两种格式只选一种。
 
@@ -69,7 +78,7 @@ nonebot.run()
 
 ## 群内使用
 
-默认兼容裸指令和项目配置的命令前缀。表中以常见的 `/` 为例。
+默认可以直接发送 `签到`，也支持项目配置的命令前缀。表中以常见的 `/` 为例。
 
 | 指令 | 效果 |
 | --- | --- |
@@ -82,6 +91,18 @@ nonebot.run()
 | `/成就 2028`、`/成就 累计`、`/成就 收藏` | 按年份、累计天数或特别收藏查阅 |
 | `/成就 朝比奈真冬`、`/成就 愿望栏` | 按对象或章名重读已获得的台词 |
 | `/签到帮助` | 简要用法 |
+
+### 签到奖励
+
+| 图标 | 默认发放规则 |
+| --- | --- |
+| 🍬 糖果 | 随机 5 至 15 颗，加上连续天数（最多计 30 天），再加打卡奖励 10 颗。首日抽到 7 颗时共得 18 颗 |
+| ❤️ 爱心 | 每次签到加 1 |
+| 🍜 体力 | 每次恢复 30，最多 100。已有 90 时只恢复 10，满值后当日显示 0 |
+| 🎨 灵感 | 每次签到加 5，沿用旧版灵感余额 |
+| ❄️ 雪花 | 每新获一枚年度章或累计章得 1 片，每解锁一项特别收藏得 5 片。同一天拿到多枚章可以叠加 |
+
+同一群内每天只发放一次。换歌、回看或重复签到都不会再发奖励。当天没有获得新章时，雪花显示为 `❄️0`，持有数量保留。
 
 ### 纪念册
 
@@ -100,15 +121,23 @@ YUKI_SIGN_BARE=true
 YUKI_SIGN_REROLL=true
 YUKI_SIGN_EXTRA_DAYS=false
 YUKI_SIGN_WEIGHTS=[5,15,30,28,20,2]
+YUKI_SIGN_CANDY_BASE=[5,15]
+YUKI_SIGN_CANDY_STREAK_CAP=30
+YUKI_SIGN_CANDY_DAILY=10
 YUKI_SIGN_HEARTS=1
+YUKI_SIGN_ENERGY=30
 YUKI_SIGN_INSPIRATION=5
+YUKI_SIGN_SNOW_STAMP=1
+YUKI_SIGN_SNOW_COLLECTION=5
 # YUKI_SIGN_DB=./data/yuki/sign.sqlite3
 ```
 
 - `BARE` 开启时接受无前缀短语。关闭时仅接受非空的 `COMMAND_START` 前缀。若另有签到插件，请避免两个插件响应同一指令。本插件匹配优先级为 12，成功匹配会阻止低优先级响应。
 - `REROLL` 控制是否允许换歌。开启时次数不限，每次跳过当前歌曲。次日签到会避开上次签到最终保留的歌曲。
 - `EXTRA_DAYS` 控制妇女节、青年节、儿童节和建军节，开启后所有群员均可参与。它们不计入「七枚书签」。
-- `WEIGHTS` 依次对应凶、末吉、小吉、中吉、大吉和超大吉，按比例抽取。四种画风等概率。奖励按天固定，凶也不扣分。
+- `WEIGHTS` 依次对应凶、末吉、小吉、中吉、大吉和超大吉，按比例抽取。四种画风等概率。运势不影响奖励，凶也不扣分。
+- `CANDY_BASE` 是基础糖果的最小值和最大值，含两端。`CANDY_STREAK_CAP` 限制连续加成，`CANDY_DAILY` 是固定打卡奖励。
+- `HEARTS`、`ENERGY`、`INSPIRATION` 分别设置每天的爱心、体力和灵感。`SNOW_STAMP` 设置每枚年度章或累计章的雪花数量，`SNOW_COLLECTION` 设置每项特别收藏的雪花数量。
 - `DB` 可指定 SQLite 文件。默认使用 `nonebot-plugin-localstore` 的插件数据目录。北京时间 00:00 换日，按机器人收到指令时的日期判定。农历和清明用 `lunar-python` 在本地计算。
 
 ## 数据与运维
@@ -126,7 +155,7 @@ ruff check .
 python -m build
 ```
 
-测试包括 NoneBug 事件分发、两种适配器在网络请求前的消息负载、并发签到、重启恢复、跨年与重合日、成就和全部卡图索引。运行测试无须机器人凭据，也不会向群中发送消息。
+测试包括 NoneBug 事件分发、两种适配器在网络请求前的消息负载、旧版数据补记、奖励上限、并发签到、重启恢复、跨年与重合日、成就和全部卡图索引。运行测试无须机器人凭据，也不会向群中发送消息。
 
 ### 素材说明
 
