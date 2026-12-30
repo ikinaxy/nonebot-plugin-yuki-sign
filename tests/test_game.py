@@ -222,7 +222,9 @@ def test_one_account_shared_by_all_groups(plugin, adapter):
     # Identical message IDs may occur in distinct rooms. Only replay of the same event is ignored.
     changed = s.handle(b, DAY, "song", message_id="1")
     assert changed.image != first.image
-    assert s.handle(b, DAY, "song", message_id="1") == changed
+    replay = s.handle(b, DAY, "song", message_id="1")
+    assert replay.image == changed.image and replay.image_caption == changed.image_caption
+    assert "没有重复扣除体力" in replay.text and "🍜 体力 20/100" in replay.text
     assert s.handle(c, DAY, "sign").image == changed.image
     final = s.handle(a, DAY, "song", message_id="1")
     assert changed.image != final.image

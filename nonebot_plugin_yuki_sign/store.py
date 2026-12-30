@@ -9,7 +9,7 @@ from threading import Lock
 from typing import NamedTuple
 
 from . import accounts, awards, cards
-from .accounts import ENERGY_CAP
+from .accounts import ENERGY_CAP, REDRAW_COST, SONG_COST
 from .config import Config
 
 
@@ -27,11 +27,13 @@ class Reply(NamedTuple):
 
 
 _INIT_LOCK = Lock()
+_CHANGES = {"song": ("换歌", SONG_COST), "redraw": ("重新抽签", REDRAW_COST)}
 
 
 def _visit(db: sqlite3.Connection, uid: int, day: str) -> sqlite3.Row | None:
     return db.execute(
-        """SELECT v.*, i.base, i.bonus, i.daily, i.base+i.bonus+i.daily AS candy, i.energy, i.snow
+        """SELECT v.*, i.base, i.bonus, i.daily, i.base+i.bonus+i.daily AS candy,
+                  i.energy, i.spent, i.snow
            FROM visit AS v LEFT JOIN visit_items AS i USING (user,day)
            WHERE v.user=? AND v.day=?""",
         (uid, day),
@@ -42,7 +44,7 @@ def _balance(db: sqlite3.Connection, uid: int, day: str) -> sqlite3.Row:
     # The visits are the ledger. The cut-off also reproduces a past day's closing balance.
     return db.execute(
         """SELECT COALESCE(SUM(i.base+i.bonus+i.daily),0) AS candy,
-                  COALESCE(SUM(v.hearts),0) AS hearts, COALESCE(SUM(i.energy),0) AS energy,
+                  COALESCE(SUM(v.hearts),0) AS hearts, COALESCE(SUM(i.energy-i.spent),0) AS energy,
                   COALESCE(SUM(v.inspiration),0) AS inspiration, COALESCE(SUM(i.snow),0) AS snow
            FROM visit AS v LEFT JOIN visit_items AS i USING (user,day)
            WHERE v.user=? AND v.day<=?""",
@@ -81,17 +83,26 @@ def _render(db: sqlite3.Connection, v: sqlite3.Row, status: str, new: list[award
     image = cards.jpeg(key, song)
     card = cards.CARDS[key]
     lines = [f"Yuki　{card['optional_line']}", f"♪ {cards.SONGS[song]['title']}"]
-    if status == "reroll":
-        lines.append("换了一首。今天的签，还是这一张。")
+    amounts = _balance(db, v["user"], v["day"])
+    if status in _CHANGES:
+        if status == "song":
+            lines.append("换了一首。今天的签，还是这一张。")
+        else:
+            lines.append(f"重新抽签 · {card['fortune']}　歌还是刚才那首。")
+        lines.append(f"🍜 体力 -{_CHANGES[status][1]}　剩余 {amounts['energy']}/{ENERGY_CAP}")
+    elif status == "replay":
+        lines.append("这条消息已经处理过了，没有重复扣除体力。")
+        lines.append(f"🍜 体力 {amounts['energy']}/{ENERGY_CAP}")
     else:
         if status == "review":
             lines.append(f"{v['day']} · 当日奖励已领")
         elif status == "repeat":
             lines.insert(0, "今天已经签到了，奖励已领。")
         lines.append(_days(v["streak"], v["total"]))
-        amounts = _balance(db, v["user"], v["day"])
         when, held = ("当日", "当时") if status == "review" else ("今日", "持有")
         lines.append(_rewards(v, when, credited=status == "new"))
+        if v["spent"]:
+            lines.append(f"🍜 {when}已消耗 {v['spent']} 点体力")
         lines.append(_rewards(amounts, held, balance=True))
         if status == "review":
             lines.append(f"🍬 糖果　基础 {v['base']} · 连签 {v['bonus']} · 打卡 {v['daily']}")
@@ -141,7 +152,7 @@ class Store:
         self._prepare()
         adapter, bot, room, actor = scope
         account = (adapter, bot, actor)
-        writable = action in {"sign", "song"}
+        writable = action == "sign" or action in _CHANGES
         with closing(sqlite3.connect(self.path, timeout=8)) as db, db:
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA foreign_keys=ON")
@@ -203,21 +214,16 @@ class Store:
                     "SELECT key,year,again FROM stamp WHERE user=? AND day=? ORDER BY rowid", key
                 )
                 return _render(db, old, "review", [awards.Award(*r) for r in items])
-            if action == "song":
-                if not self.config.yuki_sign_reroll:
+            if action in _CHANGES:
+                if action == "song" and not self.config.yuki_sign_reroll:
                     return Reply("换歌功能已关闭。")
+                if action == "redraw" and not self.config.yuki_sign_redraw:
+                    return Reply("重新抽签功能已关闭。")
                 if old is None:
                     return Reply("今天还没签到。先抽一张签吧。")
-                if message_id:
-                    inserted = db.execute(
-                        "INSERT OR IGNORE INTO reroll VALUES(?,?,?,?)", (*key, room, message_id)
-                    )
-                    if inserted.rowcount == 0:
-                        return _render(db, old, "reroll", [])
-                new_song = cards.pick_song(old["song"])
-                db.execute("UPDATE visit SET song=? WHERE user=? AND day=?", (new_song, *key))
-                changed = _visit(db, *key)
-                return _render(db, changed, "reroll", [])
+                if selected != user["last_day"]:
+                    return Reply("日期已切换，不能修改过去的签。")
+                return self._change(db, old, action, room, message_id)
             if action != "sign":
                 raise ValueError("Unknown action")
             if old:
@@ -225,6 +231,36 @@ class Store:
             if user["last_day"] and user["last_day"] > selected:
                 return Reply("日期已切换，未补签。请重新发送签到。")
             return self._sign(db, user, day)
+
+    def _change(
+        self, db: sqlite3.Connection, old: sqlite3.Row, action: str, room: str, message_id: str
+    ) -> Reply:
+        # The writer lock covers the balance check, debit, new draw and image read.
+        key = (old["user"], old["day"])
+        event = (*key, room, message_id)
+        if (
+            message_id
+            and db.execute(
+                "SELECT 1 FROM reroll WHERE user=? AND day=? AND room=? AND message=?", event
+            ).fetchone()
+        ):
+            return _render(db, old, "replay", [])
+
+        name, cost = _CHANGES[action]
+        remaining = accounts.energy_balance(db, old["user"])
+        if remaining < cost:
+            return Reply(f"🍜 体力不足。{name}需要 {cost} 点，当前 {remaining}/{ENERGY_CAP}。")
+
+        if action == "song":
+            song = cards.pick_song(old["song"])
+            db.execute("UPDATE visit SET song=? WHERE user=? AND day=?", (song, *key))
+        else:
+            card = cards.pick_card(self.config.yuki_sign_weights, old["card"])
+            db.execute("UPDATE visit SET card=? WHERE user=? AND day=?", (card, *key))
+        db.execute("UPDATE visit_items SET spent=spent+? WHERE user=? AND day=?", (cost, *key))
+        if message_id:
+            db.execute("INSERT INTO reroll VALUES(?,?,?,?)", event)
+        return _render(db, _visit(db, *key), action, [])
 
     def _sign(self, db: sqlite3.Connection, user: sqlite3.Row, day: date) -> Reply:
         uid = user["id"]

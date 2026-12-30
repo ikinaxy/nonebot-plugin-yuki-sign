@@ -75,6 +75,50 @@ async def test_send_one_image_and_text(app, plugin, platform, monkeypatch):
 
 
 @pytest.mark.parametrize("adapter", ["onebot.v11", "qq"])
+@pytest.mark.parametrize(
+    ("command", "cost"),
+    [
+        ("换一首", 10),
+        ("换一首歌", 10),
+        ("/签到换歌", 10),
+        ("重新抽签", 20),
+        ("重新抽签一次", 20),
+        ("!签到重抽", 20),
+    ],
+)
+async def test_paid_command_payload(app, plugin, adapter, command, cost, monkeypatch):
+    from nonebot_plugin_yuki_sign import cards
+
+    day = date(2027, 3, 5)
+    monkeypatch.setattr(plugin, "today", lambda: day)
+    monkeypatch.setattr(
+        cards, "pick_card", lambda weights, previous=None: "aquarium-6" if previous else "winter-4"
+    )
+    monkeypatch.setattr(cards, "pick_song", lambda previous: 564 if previous else 66)
+    if adapter == "onebot.v11":
+        event, actor = one(command), "102"
+    else:
+        event, actor = official(command, at=True), "member"
+    user = plugin.Scope(adapter, "101", "first-group", actor)
+    plugin.STORE.handle(user, day, "sign")
+    key, song, change = (
+        ("winter-4", 564, "换了一首。今天的签，还是这一张。")
+        if cost == 10
+        else ("aquarium-6", 66, "重新抽签 · 超大吉　歌还是刚才那首。")
+    )
+    expected = plugin.Reply(
+        f"Yuki　{cards.CARDS[key]['optional_line']}\n♪ {cards.SONGS[song]['title']}\n"
+        f"{change}\n🍜 体力 -{cost}　剩余 {30 - cost}/100",
+        cards.jpeg(key, song),
+    )
+    async with app.test_matcher(plugin.matcher) as ctx:
+        ctx.receive_event(ctx.create_bot(self_id="101"), event)
+        ctx.should_pass_rule()
+        ctx.should_call_send(event, plugin.as_message(expected, adapter))
+    assert plugin.STORE.handle(user, day, "review").image == expected.image
+
+
+@pytest.mark.parametrize("adapter", ["onebot.v11", "qq"])
 async def test_in_another_group_returns_same_draw(app, plugin, adapter, monkeypatch):
     from nonebot_plugin_yuki_sign import cards
 
@@ -116,6 +160,9 @@ async def test_anonymous_message_has_no_shared_identity(app, plugin):
         "/签到x",
         "！签到",
         "我想签到",
+        "我想重新抽签",
+        "重新抽签 明天",
+        "换一首歌吧",
         "/签到统计一下",
         "普通聊天",
         MessageSegment.at(111) + MessageSegment.text("/签到"),
@@ -139,6 +186,8 @@ async def test_private_event(app, plugin):
 async def test_help(app, plugin, prefix):
     assert all(s in plugin.HELP for s in ("🍬 糖果", "❤️ 爱心", "🍜 体力", "🎨 灵感", "❄️"))
     assert "雪花" not in plugin.HELP and "跨群" in plugin.HELP
+    assert "换一首　保留签图，消耗 10 点体力" in plugin.HELP
+    assert "重新抽签　保留歌曲，消耗 20 点体力" in plugin.HELP
     e = one(prefix + "签到帮助")
     async with app.test_matcher(plugin.matcher) as ctx:
         ctx.receive_event(ctx.create_bot(self_id="101"), e)

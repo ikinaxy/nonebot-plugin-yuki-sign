@@ -11,9 +11,11 @@ SONGS = {s["id"]: s for s in _catalog["songs"]}
 STYLES = ("chibi", "winter", "watercolor", "aquarium")
 
 
-def pick_card(weights: tuple[int, ...]) -> str:
+def pick_card(weights: tuple[int, ...], previous: str | None = None) -> str:
     rank = random.choices(range(1, 7), weights=weights, k=1)[0]
-    return f"{random.choice(STYLES)}-{rank}"
+    # Keep the rank distribution intact, even when only one rank has nonzero weight.
+    choices = [f"{style}-{rank}" for style in STYLES]
+    return random.choice([key for key in choices if key != previous])
 
 
 def pick_song(previous: int | None) -> int:

@@ -13,6 +13,8 @@ from . import awards
 from .config import Config
 
 ENERGY_CAP = 100
+SONG_COST = 10
+REDRAW_COST = 20
 _COLLECTIONS = {item["key"] for item in awards.SETS}
 
 # A group is a message delivery context, never part of the user's identity.
@@ -78,7 +80,7 @@ def grant_items(
 
 def energy_balance(db: sqlite3.Connection, uid: int) -> int:
     return db.execute(
-        "SELECT COALESCE(SUM(energy),0) FROM visit_items WHERE user=?", (uid,)
+        "SELECT COALESCE(SUM(energy-spent),0) FROM visit_items WHERE user=?", (uid,)
     ).fetchone()[0]
 
 
@@ -223,5 +225,11 @@ def prepare(db: sqlite3.Connection, path: Path, cfg: Config) -> None:
             db.execute(f"DROP TABLE old_{name}")
         if db.execute("PRAGMA foreign_key_check").fetchone() is not None:
             raise sqlite3.IntegrityError("合并后的签到数据库关联检查失败")
+    # Import old rows in their original column order first. All pre-1.3 changes were free.
+    if not any(row["name"] == "spent" for row in db.execute("PRAGMA table_info(visit_items)")):
+        db.execute(
+            """ALTER TABLE visit_items ADD COLUMN spent INTEGER NOT NULL DEFAULT 0
+               CHECK(spent BETWEEN 0 AND 100)"""
+        )
     db.execute("CREATE INDEX IF NOT EXISTS stamp_day ON stamp(user,day)")
     _backfill(db, cfg)

@@ -12,6 +12,7 @@ from nonebot.plugin import PluginMetadata
 from nonebot.rule import Rule
 from nonebot.typing import T_State
 
+from .accounts import REDRAW_COST, SONG_COST
 from .config import Config
 from .store import Reply, Scope, Store
 
@@ -28,8 +29,9 @@ import nonebot_plugin_localstore as localstore  # noqa: E402
 
 HELP = (
     "真冬的每日签 · 北京时间零点换日\n"
-    "签到　同一账号每天一签，跨群可取回\n"
-    "换一首　保留今天的签，只换推荐曲\n"
+    "签到　每天一签，跨群取回也免费\n"
+    f"换一首　保留签图，消耗 {SONG_COST} 点体力\n"
+    f"重新抽签　保留歌曲，消耗 {REDRAW_COST} 点体力\n"
     "签到统计　查看天数和五项余额\n"
     "🍬 糖果　❤️ 爱心　🍜 体力\n"
     "🎨 灵感　❄️\n"
@@ -56,7 +58,11 @@ COMMANDS = {
     "签到": "sign",
     "真冬签到": "sign",
     "换一首": "song",
+    "换一首歌": "song",
     "签到换歌": "song",
+    "重新抽签": "redraw",
+    "重新抽签一次": "redraw",
+    "签到重抽": "redraw",
     "成就": "album",
     "签到成就": "album",
     "收集册": "album",
@@ -135,10 +141,11 @@ async def handle(state: T_State):
     scope, day, action, arg, mid = state["yuki"]
     try:
         if action == "help":
-            text = (
-                HELP
-                if CONFIG.yuki_sign_reroll
-                else "\n".join(line for line in HELP.splitlines() if not line.startswith("换一首"))
+            text = "\n".join(
+                line
+                for line in HELP.splitlines()
+                if (CONFIG.yuki_sign_reroll or not line.startswith("换一首"))
+                and (CONFIG.yuki_sign_redraw or not line.startswith("重新抽签"))
             )
             if "" not in PREFIXES:
                 text += "\n请在指令前加上机器人的命令前缀。"
