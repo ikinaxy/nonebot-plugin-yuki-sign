@@ -12,7 +12,7 @@ from nonebot.adapters.qq import MessageSegment as QSeg
 from nonebot.adapters.qq.event import GroupAtMessageCreateEvent, GroupMessageCreateEvent
 
 
-def one(text, private=False):
+def one(text, private=False, group_id=103):
     content = Message(text)
     fields = dict(
         time=123,
@@ -30,17 +30,17 @@ def one(text, private=False):
     )
     if private:
         return PrivateMessageEvent(**fields)
-    return GroupMessageEvent(**fields, group_id=103)
+    return GroupMessageEvent(**fields, group_id=group_id)
 
 
-def official(text, at, robot=False):
+def official(text, at, robot=False, room="room"):
     model = GroupAtMessageCreateEvent if at else GroupMessageCreateEvent
     return model(
         id="g-msg-123",
         content=text,
         timestamp=datetime.now(timezone.utc).isoformat(),
         group_id="gid",
-        group_openid="room",
+        group_openid=room,
         author={"id": "opaque", "bot": robot, "member_openid": "member", "member_role": "member"},
     )
 
@@ -74,6 +74,40 @@ async def test_send_one_image_and_text(app, plugin, platform, monkeypatch):
         ctx.should_call_send(event, expected)
 
 
+@pytest.mark.parametrize("adapter", ["onebot.v11", "qq"])
+async def test_in_another_group_returns_same_draw(app, plugin, adapter, monkeypatch):
+    from nonebot_plugin_yuki_sign import cards
+
+    day = date(2027, 3, 5)
+    monkeypatch.setattr(plugin, "today", lambda: day)
+    actor = "102" if adapter == "onebot.v11" else "member"
+    first = plugin.STORE.handle(plugin.Scope(adapter, "101", "103", actor), day, "sign")
+    # A second group must load the saved card directly, without drawing another one.
+    monkeypatch.setattr(cards, "pick_card", lambda _: pytest.fail("card drawn twice"))
+    monkeypatch.setattr(cards, "pick_song", lambda _: pytest.fail("song drawn twice"))
+    event = (
+        one("签到", group_id=404)
+        if adapter == "onebot.v11"
+        else official("签到", at=True, room="404")
+    )
+    lines = first.text.split("\n🏅")[0].splitlines()
+    lines[3] = lines[3].replace("+", "")
+    reply = plugin.Reply("今天已经签到了，奖励已领。\n" + "\n".join(lines), first.image)
+    async with app.test_matcher(plugin.matcher) as ctx:
+        ctx.receive_event(ctx.create_bot(self_id="101"), event)
+        ctx.should_pass_rule()
+        ctx.should_call_send(event, plugin.as_message(reply, adapter))
+
+
+async def test_anonymous_message_has_no_shared_identity(app, plugin):
+    event = one("签到")
+    event.sub_type = "anonymous"
+    async with app.test_matcher(plugin.matcher) as ctx:
+        ctx.receive_event(ctx.create_bot(self_id="101"), event)
+        ctx.should_not_pass_rule()
+    assert not plugin.STORE.path.exists()
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -103,7 +137,8 @@ async def test_private_event(app, plugin):
 
 @pytest.mark.parametrize("prefix", ["!", "/", ""])
 async def test_help(app, plugin, prefix):
-    assert all(s in plugin.HELP for s in ("🍬 糖果", "❤️ 爱心", "🍜 体力", "🎨 灵感", "❄️ 雪花"))
+    assert all(s in plugin.HELP for s in ("🍬 糖果", "❤️ 爱心", "🍜 体力", "🎨 灵感", "❄️"))
+    assert "雪花" not in plugin.HELP and "跨群" in plugin.HELP
     e = one(prefix + "签到帮助")
     async with app.test_matcher(plugin.matcher) as ctx:
         ctx.receive_event(ctx.create_bot(self_id="101"), e)

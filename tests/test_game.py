@@ -22,7 +22,7 @@ def test_atomic_and_restart(plugin):
     assert len({r.image for r in results}) == 1
     assert plugin.STORE.handle(USER, DAY, "review").image == results[0].image
     assert (
-        "🍬 糖果 18　❤️ 爱心 1　🍜 体力 30/100\n🎨 灵感 5　❄️ 雪花 1"
+        "🍬 糖果 18　❤️ 爱心 1　🍜 体力 30/100\n🎨 灵感 5　❄️1"
         in plugin.STORE.handle(USER, DAY, "stats").text
     )
     with closing(sqlite3.connect(plugin.STORE.path)) as db:
@@ -67,7 +67,7 @@ def test_reward_icons_survive_restart_and_settings_change(plugin):
     assert "🏅 当日纪念" in past.text
     stats = store.handle(USER, tomorrow, "stats").text
     assert (
-        "🔥 连续 2 天　📅 累计 2 天\n🍬 糖果 32　❤️ 爱心 4　🍜 体力 50/100\n🎨 灵感 13　❄️ 雪花 2\n🏆 最长 2 天"
+        "🔥 连续 2 天　📅 累计 2 天\n🍬 糖果 32　❤️ 爱心 4　🍜 体力 50/100\n🎨 灵感 13　❄️2\n🏆 最长 2 天"
         in stats
     )
     assert "+" not in stats
@@ -119,7 +119,7 @@ def test_upgrade_credits_only_missing_rewards_once(plugin, tmp_path):
     with ThreadPoolExecutor(max_workers=4) as pool:
         reports = list(pool.map(first_access, range(8)))
     assert len(set(reports)) == 1
-    assert "🍬 糖果 37　❤️ 爱心 6　🍜 体力 60/100\n🎨 灵感 16　❄️ 雪花 8" in reports[0]
+    assert "🍬 糖果 37　❤️ 爱心 6　🍜 体力 60/100\n🎨 灵感 16　❄️8" in reports[0]
     store = plugin.Store(path, plugin.Config(yuki_sign_candy_base=(12, 12)))
     past = store.handle(USER, birthday, "review", str(eve))
     assert past.image == original.image
@@ -167,7 +167,7 @@ def test_snow_only_on_new_achievements(plugin):
     s.handle(USER, birthday, "review")
     last = date(2028, 1, 28)
     assert "❄️0" in s.handle(USER, last, "sign").text
-    assert "❄️ 雪花 15" in s.handle(USER, last, "stats").text
+    assert "❄️15" in s.handle(USER, last, "stats").text
 
 
 @pytest.mark.parametrize("base", [(-1, 2), (5, 4), (2, 100001)])
@@ -187,12 +187,59 @@ def test_lunar_new_year_spans_two_months(plugin):
 def test_isolation(plugin):
     s = plugin.STORE
     s.handle(USER, DAY, "sign")
-    for i in range(4):
+    for i in (0, 1, 3):  # Different adapter, bot, or sender.
         other = list(USER)
         other[i] = "unrelated"
         assert "还没有记录" in s.handle(other, DAY, "stats").text
         assert "初次连接" in s.handle(other, DAY, "sign").text
     assert "累计 1 天" in s.handle(USER, DAY, "stats").text
+
+
+@pytest.mark.parametrize("adapter", ["onebot.v11", "qq"])
+def test_one_account_shared_by_all_groups(plugin, adapter):
+    a = plugin.Scope(adapter, "bot-1", "room-1", "person-1")
+    b = a._replace(group="room-2")
+    c = a._replace(group="room-3")
+    s = plugin.STORE
+    first = s.handle(a, DAY, "sign")
+    again = s.handle(b, DAY, "sign")
+    assert first.image == again.image and first.image_caption == again.image_caption
+    assert "今天已经签到了" in again.text and "已领" in again.text
+    assert "初次连接" not in again.text and "🍬+" not in again.text
+    assert "room-1" not in again.text
+    assert s.handle(c, DAY, "review") == s.handle(a, DAY, "review")
+    # Identical message IDs may occur in distinct rooms. Only replay of the same event is ignored.
+    changed = s.handle(b, DAY, "song", message_id="1")
+    assert changed.image != first.image
+    assert s.handle(b, DAY, "song", message_id="1") == changed
+    assert s.handle(c, DAY, "sign").image == changed.image
+    final = s.handle(a, DAY, "song", message_id="1")
+    assert changed.image != final.image
+    tomorrow = DAY + timedelta(days=1)
+    assert "连续 2 天" in s.handle(b, tomorrow, "sign").text
+    assert s.handle(c, tomorrow, "review", str(DAY)).image == final.image
+    for command in ("stats", "history", "album", "review", "sign"):
+        x = s.handle(c, tomorrow, command)
+        assert x == s.handle(b, tomorrow, command) == s.handle(a, tomorrow, command)
+        assert "雪花" not in x.text and "本群" not in x.text
+    assert "❤️ 爱心 2" in s.handle(a, tomorrow, "stats").text
+    assert "🎨 灵感 10　❄️1" in s.handle(a, tomorrow, "stats").text
+
+
+def test_simultaneous_group_signs(plugin):
+    def work(n):
+        scope = plugin.Scope(*USER)._replace(group=str(n))
+        return plugin.Store(plugin.STORE.path, plugin.Config()).handle(scope, DAY, "sign")
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(work, range(24)))
+    assert sum("今天已经签到了" in r.text for r in results) == 23
+    assert sum("🏅 新章入册" in r.text for r in results) == 1
+    assert sum("❤️+1" in r.text for r in results) == 1
+    assert len({r.image for r in results}) == 1
+    with closing(sqlite3.connect(plugin.STORE.path)) as db:
+        for table in ("member", "visit", "visit_items", "stamp"):
+            assert db.execute(f"SELECT COUNT(*) FROM {table}").fetchone() == (1,)
 
 
 def test_song_review_and_replay(plugin, monkeypatch):

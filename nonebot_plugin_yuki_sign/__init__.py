@@ -28,11 +28,11 @@ import nonebot_plugin_localstore as localstore  # noqa: E402
 
 HELP = (
     "真冬的每日签 · 北京时间零点换日\n"
-    "签到　抽今日签，重复发送可取回\n"
+    "签到　同一账号每天一签，跨群可取回\n"
     "换一首　保留今天的签，只换推荐曲\n"
     "签到统计　查看天数和五项余额\n"
     "🍬 糖果　❤️ 爱心　🍜 体力\n"
-    "🎨 灵感　❄️ 雪花（解锁成就获得）\n"
+    "🎨 灵感　❄️\n"
     "签到记录　最近七次签到\n"
     "签到回看 2026-01-27　按日期取回\n"
     "成就　下个目标和本月未收录\n"
@@ -93,6 +93,8 @@ def parse(text: str, prefixes: set[str]) -> tuple[str, str] | None:
 
 async def select(bot: Bot, event: Event, state: T_State) -> bool:
     if isinstance(event, GroupMessageEvent):
+        if event.anonymous is not None or event.sub_type == "anonymous":
+            return False
         scope = Scope("onebot.v11", str(bot.self_id), str(event.group_id), str(event.user_id))
         mid = str(event.message_id)
     elif GroupMessageCreateEvent is not None and isinstance(event, GroupMessageCreateEvent):
