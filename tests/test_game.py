@@ -20,7 +20,33 @@ def test_atomic_and_restart(plugin):
     assert sum("初次连接" in r.text for r in results) == 1
     assert len({r.image for r in results}) == 1
     assert plugin.STORE.handle(USER, DAY, "review").image == results[0].image
-    assert "爱心 1　灵感 5" in plugin.STORE.handle(USER, DAY, "stats").text
+    assert "💜 爱心 1　💡 灵感 5" in plugin.STORE.handle(USER, DAY, "stats").text
+
+
+def test_reward_icons_survive_restart_and_settings_change(plugin):
+    store = plugin.Store(
+        plugin.STORE.path, plugin.Config(yuki_sign_hearts=3, yuki_sign_inspiration=8)
+    )
+    first = store.handle(USER, DAY, "sign")
+    assert "🔥 连续 1 天　📅 累计 1 天\n💜 爱心 +3　💡 灵感 +8" in first.text
+    assert "🏅 新章入册" in first.text
+
+    # A new process with the default config should show the original visit's rewards.
+    store = plugin.STORE
+    repeated = store.handle(USER, DAY, "sign")
+    tomorrow = DAY + timedelta(days=1)
+    store.handle(USER, tomorrow, "sign")
+    past = store.handle(USER, tomorrow, "review", DAY.isoformat())
+    for record in (repeated, past):
+        assert record.image == first.image
+        assert "🔥 连续 1 天　📅 累计 1 天\n💜 爱心 3　💡 灵感 8" in record.text
+        assert "已领" in record.text
+        assert "爱心 +" not in record.text and "灵感 +" not in record.text
+        assert "新章入册" not in record.text
+    assert "🏅 当日纪念" in past.text
+    stats = store.handle(USER, tomorrow, "stats").text
+    assert "🔥 连续 2 天　📅 累计 2 天\n💜 爱心 4　💡 灵感 13\n🏆 最长 2 天" in stats
+    assert "+" not in stats
 
 
 def test_cold_start_retries_only_busy(plugin, monkeypatch):
@@ -96,11 +122,11 @@ def test_song_review_and_replay(plugin, monkeypatch):
     for i in range(3, 8):
         last = store.handle(USER, DAY + timedelta(days=i), "sign")
     assert "七日回响" in last.text
-    assert "连续 5 天 · 累计 7 天" in last.text
+    assert "🔥 连续 5 天　📅 累计 7 天" in last.text
     assert "最长 5 天" in store.handle(USER, DAY + timedelta(days=9), "stats").text
     assert "连续 0 天" in store.handle(USER, DAY + timedelta(days=9), "stats").text
     assert len(store.handle(USER, tomorrow, "history").text.splitlines()) == 9
-    assert "爱心 7　灵感 35" in store.handle(USER, tomorrow, "stats").text
+    assert "💜 爱心 7　💡 灵感 35" in store.handle(USER, tomorrow, "stats").text
 
 
 def test_calendar_actual_dates(plugin):

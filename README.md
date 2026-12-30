@@ -8,28 +8,30 @@
 
 > Yuki　……给你。最后那声猫叫，我没删。<br>
 > ♪ トワイライトライト<br>
-> 连续 1 天 · 累计 1 天<br>
-> 爱心 +1　灵感 +5<br>
-> 新章入册<br>
+> 🔥 连续 1 天　📅 累计 1 天<br>
+> 💜 爱心 +1　💡 灵感 +5<br>
+> 🏅 新章入册<br>
 > 「初次连接」……在。找我吗。
 
 四套图各有凶、末吉、小吉、中吉、大吉、超大吉六档。点开 [手帐](docs/chibi.jpg) · [车票](docs/winter.jpg) · [白蝶](docs/watercolor.jpg) · [水草](docs/aquarium.jpg) 可预览全部画面。预览中的曲名只作举例，签到会从 [82 首歌曲](docs/songs.md) 中独立抽取。
+
+图标随文字一起发送，由 QQ 客户端显示。首次签到时，奖励数字前的 `+` 表示本次入账。当天再次发送 `签到` 或使用 `签到回看` 会显示当日已领金额，`签到统计` 显示当前余额。
 
 ## 安装到已有的 NoneBot2 项目
 
 需要 Python 3.10 或以上。在机器人项目的虚拟环境中安装。使用 OneBot v11 或 NapCat 时可直接安装发布版。
 
 ```bash
-python -m pip install https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.0.1.zip
+python -m pip install https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.0.2.zip
 ```
 
 使用 QQ 官方适配器时，改用带有可选依赖的安装命令。
 
 ```bash
-python -m pip install "nonebot-plugin-yuki-sign[qq] @ https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.0.1.zip"
+python -m pip install "nonebot-plugin-yuki-sign[qq] @ https://github.com/ikinaxy/nonebot-plugin-yuki-sign/archive/refs/tags/v1.0.2.zip"
 ```
 
-也可以从 [GitHub Releases](https://github.com/ikinaxy/nonebot-plugin-yuki-sign/releases/tag/v1.0.1) 下载 **Source code (zip)**，解压后在源码根目录执行 `python -m pip install .`。使用 QQ 官方适配器时执行 `python -m pip install ".[qq]"`。默认安装包含 OneBot v11 适配器。签图已随包提供，不需要另下图包、配置绘图密钥或启动浏览器。
+也可以从 [GitHub Releases](https://github.com/ikinaxy/nonebot-plugin-yuki-sign/releases/tag/v1.0.2) 下载 **Source code (zip)**，解压后在源码根目录执行 `python -m pip install .`。使用 QQ 官方适配器时执行 `python -m pip install ".[qq]"`。默认安装包含 OneBot v11 适配器。签图已随包提供，不需要另下图包、配置绘图密钥或启动浏览器。
 
 在机器人项目的 `pyproject.toml` 中沿用原有的插件配置格式。保留已有的适配器和其他插件。下列两种格式只选一种。
 
@@ -63,7 +65,7 @@ nonebot.run()
 - **NapCat 等 OneBot v11 协议端**　同机默认端口下，反向 WebSocket 地址通常为 `ws://127.0.0.1:8080/onebot/v11/ws`。请按机器人实际监听地址和鉴权配置连接。
 - **QQ 官方机器人**　在现有入口注册 `nonebot.adapters.qq.Adapter`，按[官方适配器说明](https://github.com/nonebot/adapter-qq)设置驱动、凭据和群消息订阅。平台只投递提及时需要先 @ 机器人。平台的图文审核与媒体上传限制仍然适用。
 
-重启后，在测试群发 `/签到帮助`，再连续发两次 `/签到`。第二次应返回同一张图和同一首歌，奖励只加一次。私聊、频道消息和带其他图片或提及的指令不会触发。
+重启后，在测试群发 `签到帮助`，再连续发两次 `真冬签到`。第二次应返回同一张图和同一首歌，奖励只加一次。私聊、频道消息和带其他图片或提及的指令不会触发。
 
 ## 群内使用
 

@@ -45,7 +45,7 @@ def official(text, at, robot=False):
     )
 
 
-@pytest.mark.parametrize("platform", ["onebot", "qq", "qq-at"])
+@pytest.mark.parametrize("platform", ["onebot", "onebot-prefix", "qq", "qq-at"])
 async def test_send_one_image_and_text(app, plugin, platform, monkeypatch):
     from nonebot_plugin_yuki_sign import cards
 
@@ -54,11 +54,11 @@ async def test_send_one_image_and_text(app, plugin, platform, monkeypatch):
     monkeypatch.setattr(cards, "pick_song", lambda previous: 66)
     picture = cards.jpeg("watercolor-6", 66)
     line = (
-        "Yuki　……给你。最后那声猫叫，我没删。\n♪ ハロ／ハワユ\n连续 1 天 · 累计 1 天\n"
-        "爱心 +1　灵感 +5\n新章入册\n「初次连接」……在。找我吗。"
+        "Yuki　……给你。最后那声猫叫，我没删。\n♪ ハロ／ハワユ\n🔥 连续 1 天　📅 累计 1 天\n"
+        "💜 爱心 +1　💡 灵感 +5\n🏅 新章入册\n「初次连接」……在。找我吗。"
     )
-    if platform == "onebot":
-        event = one("/签到")
+    if platform.startswith("onebot"):
+        event = one("签到" if platform == "onebot" else "/签到")
         expected = MessageSegment.image(picture) + MessageSegment.text("\n" + line)
         assert expected[0].data["file"] == "base64://" + base64.b64encode(picture).decode()
     else:

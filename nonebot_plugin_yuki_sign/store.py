@@ -61,22 +61,32 @@ def _earned(db: sqlite3.Connection, uid: int) -> set[tuple[str, int]]:
     }
 
 
+def _days(streak: int, total: int) -> str:
+    return f"🔥 连续 {streak} 天　📅 累计 {total} 天"
+
+
+def _rewards(row: sqlite3.Row, *, credited: bool = False) -> str:
+    # Only the message that actually credited the account gets plus signs.
+    sign = "+" if credited else ""
+    return f"💜 爱心 {sign}{row['hearts']}　💡 灵感 {sign}{row['inspiration']}"
+
+
 def _render(v: sqlite3.Row, status: str, new: list[awards.Award]) -> Reply:
     key, song = v["card"], v["song"]
     image = cards.jpeg(key, song)
     card = cards.CARDS[key]
     lines = [f"Yuki　{card['optional_line']}", f"♪ {cards.SONGS[song]['title']}"]
-    if status == "new":
-        lines.append(f"连续 {v['streak']} 天 · 累计 {v['total']} 天")
-        lines.append(f"爱心 +{v['hearts']}　灵感 +{v['inspiration']}")
-    elif status == "reroll":
+    if status == "reroll":
         lines.append("换了一首。今天的签，还是这一张。")
-    elif status == "review":
-        lines.append(f"{v['day']} · 第 {v['total']} 次签到")
     else:
-        lines.append(f"今天签过了。连续 {v['streak']} 天 · 累计 {v['total']} 天")
+        if status == "review":
+            lines.append(f"{v['day']} · 当日奖励已领")
+        elif status == "repeat":
+            lines.append("今天签过了，奖励已领。")
+        lines.append(_days(v["streak"], v["total"]))
+        lines.append(_rewards(v, credited=status == "new"))
     if new:
-        lines.append("当日纪念" if status == "review" else "新章入册")
+        lines.append("🏅 当日纪念" if status == "review" else "🏅 新章入册")
         lines.extend(a.caption() for a in new)
     return Reply("\n".join(lines), image, f"{card['fortune']} · {card['advice']}")
 
@@ -144,8 +154,8 @@ class Store:
                 active = user["last_day"] >= (day - timedelta(days=1)).isoformat()
                 streak = user["streak"] if active else 0
                 return Reply(
-                    f"签到记录 · 本群\n累计 {user['total']} 天　连续 {streak} 天　最长 {user['longest']} 天\n"
-                    f"爱心 {user['hearts']}　灵感 {user['inspiration']}\n最近签到　{user['last_day']}"
+                    f"签到记录 · 本群\n{_days(streak, user['total'])}\n"
+                    f"{_rewards(user)}\n🏆 最长 {user['longest']} 天\n最近签到　{user['last_day']}"
                 )
             if action == "history":
                 rows = db.execute(
